@@ -105,12 +105,9 @@
               type="number"
               min="0"
               step="any"
-              :disabled="!pollutantGroupId.length && !pollutantId.length"
-              :title="
-                !pollutantGroupId.length && !pollutantId.length
-                  ? 'You must select a pollutant or pollutant category to enter a range.'
-                  : ''
-              "
+              aria-label="Limitation range low value"
+              :disabled="isRangeDisabled"
+              :title="isRangeDisabled ? rangeDisabledMessage : ''"
             />
             to
             <input
@@ -118,12 +115,9 @@
               type="number"
               min="0"
               step="any"
-              :disabled="!pollutantGroupId.length && !pollutantId.length"
-              :title="
-                !pollutantGroupId.length && !pollutantId.length
-                  ? 'You must select a pollutant or pollutant category to enter a range.'
-                  : ''
-              "
+              aria-label="Limitation range high value"
+              :disabled="isRangeDisabled"
+              :title="isRangeDisabled ? rangeDisabledMessage : ''"
             />
             <VueSelect
               id="limitationUnits"
@@ -132,9 +126,12 @@
               label="code"
               :reduce="(o) => o.code"
               placeholder="Select Units"
-              :disabled="!pollutantGroupId.length && !pollutantId.length"
+              :disabled="isRangeDisabled"
             />
           </div>
+          <Alert v-if="shouldDisplayRangeError" type="error" :isSlim="true">
+            {{ rangeIncompleteMessage }}
+          </Alert>
           <Modal
             v-if="shouldDisplayPollCatDescriptions"
             title="Pollutant Category Descriptions"
@@ -196,6 +193,10 @@ export default {
     return {
       isFetching: false,
       shouldDisplayPollCatDescriptions: false,
+      shouldDisplayRangeError: false,
+      rangeDisabledMessage: 'You must select a pollutant or pollutant category to enter a range.',
+      rangeIncompleteMessage:
+        'To search by limitation range, enter a low value, a high value, and units. Otherwise, clear all three.',
       pollCatDescriptions: {
         1: 'All 126 pollutants that the EPA currently defines as priority pollutants.',
         2: 'Parameters include total nitrogen, organic nitrogen, total Kjeldahl nitrogen, nitrite, nitrate, and ammonia.',
@@ -232,14 +233,55 @@ export default {
         label: `${naics.naicsCodeDisplay}: ${naics.naicsDescription}`,
       }));
     },
+    isRangeDisabled() {
+      return !this.pollutantGroupId.length && !this.pollutantId.length;
+    },
+    isRangeIncomplete() {
+      // The range filter is only applied when all three values are supplied, so reject partial entries
+      const suppliedCount = [this.rangeLow, this.rangeHigh, this.rangeUnitCode].filter(
+        (value) => value !== '' && value !== null && value !== undefined
+      ).length;
+      return !this.isRangeDisabled && suppliedCount > 0 && suppliedCount < 3;
+    },
+  },
+  watch: {
+    isRangeDisabled(isDisabled) {
+      // Clear any range values left behind when the pollutant selection is removed, since they can no longer be edited
+      if (isDisabled) {
+        this.clearRangeValues();
+      }
+    },
+    isRangeIncomplete(isIncomplete) {
+      // Hide the error as soon as the user completes or clears the range
+      if (!isIncomplete) {
+        this.shouldDisplayRangeError = false;
+      }
+    },
   },
   methods: {
     filterPointSourceCategory(option, name, search) {
       return matchesCodeOrName(option.pointSourceCategoryCode, name, search);
     },
-    getResults() {
+    clearRangeValues() {
+      this.rangeLow = '';
+      this.rangeHigh = '';
+      this.rangeUnitCode = '';
+    },
+    getResults(e) {
+      // Show the error and block submission (plus the native form navigation) if the range is partially filled in
+      if (this.isRangeIncomplete) {
+        e.preventDefault();
+        this.shouldDisplayRangeError = true;
+        return;
+      }
       this.$router.push('/results');
     },
+  },
+  created() {
+    // Drop a range persisted from a previous visit that can no longer be edited or completed
+    if (this.isRangeDisabled || this.isRangeIncomplete) {
+      this.clearRangeValues();
+    }
   },
 };
 </script>
@@ -280,6 +322,11 @@ label {
     background: none;
     background-color: #fbfbfb;
     cursor: not-allowed;
+  }
+
+  // Override the Alert component's own bottom margin, which leaves a gap inside the message box
+  .usa-alert {
+    margin-bottom: 0;
   }
 }
 </style>
