@@ -32,14 +32,12 @@
             </p>
             <ul>
               <li v-for="psc in keywordResults.pointSourceCategories" :key="psc.pointSourceCategoryCode">
-                <!-- <button
-                  class="usa-button is-hyperlink"
-                  title="View Point Source Category Results"
-                  @click="goToPscResults(psc)"
+                <router-link
+                  :to="{ path: '/results/about-cfr', query: { psc: psc.pointSourceCategoryCode, keyword } }"
+                  title="View About 40 CFR for this Point Source Category"
                 >
                   {{ psc.pointSourceCategoryCode }}: {{ psc.pointSourceCategoryName }}
-                </button> -->
-                {{ psc.pointSourceCategoryCode }}: {{ psc.pointSourceCategoryName }}
+                </router-link>
               </li>
             </ul>
           </Alert>
@@ -107,7 +105,7 @@
         </HoverText>
       </h3>
       <DownloadLink title="Limitations" :url="keywordApiUrl" class="download-link" />
-      <Table
+      <DataTable
         class="keyword-table"
         :columns="limitationColumns"
         :rows="tableProvider"
@@ -163,20 +161,20 @@
           </span>
           <span v-else>--</span>
         </template>
-      </Table>
+      </DataTable>
     </div>
   </div>
 </template>
 
 <script>
 import { mapState, mapGetters, mapActions } from 'vuex';
-import Table from '@/components/shared/Table.vue';
+import DataTable from '@/components/shared/DataTable.vue';
 import Modal from '@/components/shared/Modal.vue';
 import DownloadLink from '@/components/shared/DownloadLink.vue';
 import HoverText from '@/components/shared/HoverText.vue';
 
 export default {
-  components: { Table, Modal, DownloadLink, HoverText },
+  components: { DataTable, Modal, DownloadLink, HoverText },
   computed: {
     ...mapState('customSearch', ['keyword', 'keywordResults', 'isFetching']),
     ...mapGetters('customSearch', ['keywordApiUrl']),
@@ -251,21 +249,16 @@ export default {
         );
         this.$store.commit('customSearch/SET_KEYWORD_RESULTS', response.data);
         return response.data.limitations;
-      } catch (error) {
+      } catch {
         return [];
       }
     },
-    // async goToPscResults(psc) {
-    //   this.$store.commit('search/SET_SELECTED_CATEGORY', psc);
-    //   await this.$store.dispatch('search/getPointSourceCategories');
-    //   this.$store.commit('customSearch/SET_KEYWORD_RESULTS', null);
-    // },
   },
 };
 </script>
 
 <style lang="scss" scoped>
-@import '../../../static/variables';
+@use '../../../static/variables' as *;
 
 h3 {
   margin-bottom: 1rem;

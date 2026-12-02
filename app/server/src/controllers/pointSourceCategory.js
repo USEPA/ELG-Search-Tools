@@ -15,7 +15,7 @@ const Op = require('sequelize').Op;
 const Sequelize = require('sequelize');
 
 function fillSubcategoryForCfr(subcategory) {
-  return new Promise(function(resolve) {
+  return new Promise(function (resolve) {
     let sub = {
       id: subcategory.id,
       pointSourceCategoryCode: subcategory.pointSourceCategoryCode,
@@ -42,16 +42,16 @@ function fillSubcategoryForCfr(subcategory) {
       },
       order: ['cfrSection'],
     }).then((provisions) => {
-      sub.applicabilityProvisions = provisions.filter(function(provision) {
+      sub.applicabilityProvisions = provisions.filter(function (provision) {
         return provision.type === 'applicability';
       });
-      sub.monitoringRequirementProvisions = provisions.filter(function(provision) {
+      sub.monitoringRequirementProvisions = provisions.filter(function (provision) {
         return provision.type === 'monitoringRequirement';
       });
-      sub.bmpProvisions = provisions.filter(function(provision) {
+      sub.bmpProvisions = provisions.filter(function (provision) {
         return provision.type === 'bmp';
       });
-      sub.otherProvisions = provisions.filter(function(provision) {
+      sub.otherProvisions = provisions.filter(function (provision) {
         return provision.type === 'other';
       });
       resolve(sub);
@@ -60,7 +60,7 @@ function fillSubcategoryForCfr(subcategory) {
 }
 
 function fillSubcategoryForDefinitions(subcategory) {
-  return new Promise(function(resolve) {
+  return new Promise(function (resolve) {
     let sub = {
       id: subcategory.id,
       pointSourceCategoryCode: subcategory.pointSourceCategoryCode,
@@ -87,6 +87,19 @@ function fillSubcategoryForDefinitions(subcategory) {
       resolve(sub);
     });
   });
+}
+
+function parseKeywords(keyword) {
+  if (!keyword) {
+    return [];
+  }
+
+  // Accept repeated query params as well as the ';' delimited form used by the keyword search API
+  return []
+    .concat(keyword)
+    .flatMap((k) => String(k).split(';'))
+    .map((k) => k.trim())
+    .filter(Boolean);
 }
 
 module.exports = {
@@ -166,7 +179,7 @@ module.exports = {
                         .join('; ')
                         .split('; ')
                         .sort()
-                        .filter(function(value, index, self) {
+                        .filter(function (value, index, self) {
                           return self.indexOf(value) === index;
                         })
                         .join('; ');
@@ -303,7 +316,7 @@ module.exports = {
                         let subcategoryPromises = [];
 
                         //get provisions for each subcategory, grouped by type
-                        subcategories.forEach(function(subcategory) {
+                        subcategories.forEach(function (subcategory) {
                           subcategoryPromises.push(fillSubcategoryForCfr(subcategory));
                         });
 
@@ -322,6 +335,49 @@ module.exports = {
             res.status(200).send(result);
           }
         })
+        .catch((error) => res.status(400).send('Error! ' + utilities.sanitizeError(error)));
+    } catch (err) {
+      return res.status(400).send('Error !' + utilities.sanitizeError(err.toString()));
+    }
+  },
+  /**
+   * Returns the words in this category's CFR text whose lexemes match the keywords. The search
+   * stems before matching, so a search for "precipitation" matches "precipitator" in the text.
+   *
+   * @param {
+   *          {id:number}
+   * } req.params
+   * @param {
+   *          {keyword:string|string[]}
+   * } req.query
+   */
+  keywordMatches(req, res) {
+    try {
+      let pointSourceCategoryCode = utilities.parseIdAsInteger(req.params.id);
+
+      if (pointSourceCategoryCode === null) {
+        return res.status(400).send('Invalid value passed for pointSourceCategoryCode');
+      }
+
+      let keywords = parseKeywords(req.query.keyword);
+
+      if (keywords.length === 0) {
+        return res.status(200).send([]);
+      }
+
+      // No config, so keywords stem with the same default_text_search_config as the vectors
+      return PointSourceCategory.sequelize
+        .query(
+          `SELECT DISTINCT t.token as "token"
+             FROM elg_search."PointSourceCategoryLexeme" pl, unnest(pl.tokens) t(token)
+            WHERE pl.psc_code = ?
+              AND pl.lexeme IN (SELECT lexeme FROM unnest(to_tsvector(?)))`,
+          {
+            replacements: [pointSourceCategoryCode, keywords.join(' ')],
+            type: Sequelize.QueryTypes.SELECT,
+          }
+        )
+        .then((matches) => res.status(200).send(matches.map((match) => match.token)))
         .catch((error) => res.status(400).send('Error! ' + utilities.sanitizeError(error)));
     } catch (err) {
       return res.status(400).send('Error !' + utilities.sanitizeError(err.toString()));
@@ -369,7 +425,7 @@ module.exports = {
                 let subcategoryPromises = [];
 
                 //get provisions for each subcategory, grouped by type
-                subcategories.forEach(function(subcategory) {
+                subcategories.forEach(function (subcategory) {
                   subcategoryPromises.push(fillSubcategoryForDefinitions(subcategory));
                 });
 

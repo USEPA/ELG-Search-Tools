@@ -55,14 +55,10 @@
       </div>
     </div>
 
-    <Table :columns="selectedPollutantCategory ? pollCategoryColumns : pollColumns" :rows="pollutantData.pscs">
-      <template v-for="fieldKey in Object.keys(headerDescriptions)" v-slot:[`head(${fieldKey})`]="data">
+    <DataTable :columns="selectedPollutantCategory ? pollCategoryColumns : pollColumns" :rows="pollutantData.pscs">
+      <template v-for="fieldKey in Object.keys(headerDescriptions)" :key="fieldKey" v-slot:[`head(${fieldKey})`]="data">
         {{ data.field.label }}
-        <button
-          :key="fieldKey"
-          class="usa-button is-text icon-btn"
-          @click="openModal(data.field.label, headerDescriptions[fieldKey])"
-        >
+        <button class="usa-button is-text icon-btn" @click="openModal(data.field.label, headerDescriptions[fieldKey])">
           <span class="fa fa-info-circle"></span>
         </button>
       </template>
@@ -114,13 +110,15 @@
         </BRow> -->
       </template>
       <template v-slot:cell(rangeOfPollutantLimitations)="{ value, item }">
-        <span v-if="value !== []">
+        <span v-if="value && value.length > 0">
           <table class="usa-table" style="font-size: 0.87rem">
             <thead class="sr-only">
-              <th>Min</th>
-              <th>Max</th>
-              <th>Units</th>
-              <th>Type of Limitation</th>
+              <tr>
+                <th>Min</th>
+                <th>Max</th>
+                <th>Units</th>
+                <th>Type of Limitation</th>
+              </tr>
             </thead>
             <tbody>
               <tr v-for="(range, index) in value" :key="index">
@@ -189,7 +187,7 @@
           <span class="fas fa-share-square limitation-link"></span>
         </a>
       </template>
-    </Table>
+    </DataTable>
     <Modal v-if="shouldDisplayModal" :title="currentModalTitle" @close="shouldDisplayModal = false">
       <p class="has-text-left">
         <span v-html="currentModalContent" />
@@ -202,11 +200,11 @@
 import { mapState } from 'vuex';
 import HoverText from '@/components/shared/HoverText.vue';
 import DownloadLink from '@/components/shared/DownloadLink.vue';
-import Table from '@/components/shared/Table.vue';
+import DataTable from '@/components/shared/DataTable.vue';
 import { mapStatesToComputed } from '../../store';
 
 export default {
-  components: { HoverText, DownloadLink, Table },
+  components: { HoverText, DownloadLink, DataTable },
   computed: {
     ...mapState('search', ['pollutantData', 'selectedPollutant', 'selectedPollutantCategory']),
     ...mapStatesToComputed('search', ['selectedPscs']),
@@ -339,7 +337,7 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-@import '../../../static/variables';
+@use '../../../static/variables' as *;
 
 :deep() {
   th[aria-colindex='5'] {

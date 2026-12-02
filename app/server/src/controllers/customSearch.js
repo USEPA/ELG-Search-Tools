@@ -111,9 +111,18 @@ function parseMultiCriteriaSearchParams(query) {
   };
 }
 
+// The limitation range filter is only applied when all three range values are present, so they must be supplied together
+function countSuppliedRangeValues(params) {
+  return [params.rangeLow, params.rangeHigh, params.rangeUnitCode].filter(
+    (value) => value !== undefined && value !== null && value !== ''
+  ).length;
+}
+
 function validateMultiCriteriaSearchParams(params) {
   return new Promise((resolve, reject) => {
     try {
+      let suppliedRangeValues = countSuppliedRangeValues(params);
+
       //validate sortDir parameter
       let columnMatch = true;
       let queryColumns = limitation.attributes
@@ -153,6 +162,18 @@ function validateMultiCriteriaSearchParams(params) {
       //validate limit parameter
       else if (params.limitRaw && isNaN(params.limitRaw)) {
         reject('Invalid limit: must be numeric');
+      }
+      //validate that the range parameters are all supplied if any one of them is supplied
+      else if (suppliedRangeValues > 0 && suppliedRangeValues < 3) {
+        reject('rangeLow, rangeHigh, and rangeUnitCode must all be supplied if any one of them is supplied');
+      }
+      //validate rangeLow parameter
+      else if (params.rangeLow && isNaN(params.rangeLow)) {
+        reject('Invalid rangeLow: must be numeric');
+      }
+      //validate rangeHigh parameter
+      else if (params.rangeHigh && isNaN(params.rangeHigh)) {
+        reject('Invalid rangeHigh: must be numeric');
       } else {
         //validate that rangeUnitCode is a valid limitation unit code
         LimitationUnit.findOne({

@@ -35,7 +35,7 @@ app.use(cors());
 /****************************************************************
  Instruct web browsers to disable caching
  ****************************************************************/
-app.use(function(req, res, next) {
+app.use(function (req, res, next) {
   res.setHeader('Surrogate-Control', 'no-store');
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   res.setHeader('Pragma', 'no-cache');
@@ -93,8 +93,10 @@ if (!isLocal) {
     //get latest version of help pdf from s3
     const usersGuideFilename = 'ELG Database Users Guide.pdf';
     try {
-      const usersGuide = await retrieveFileFromS3(usersGuideFilename);
-      fs.writeFileSync(path.join(__dirname, './s3/' + usersGuideFilename), usersGuide);
+      const usersGuide = await retrieveFileFromS3(usersGuideFilename, 'byteArray');
+      if (usersGuide) {
+        fs.writeFileSync(path.join(__dirname, './s3/' + usersGuideFilename), usersGuide);
+      }
     } catch (error) {
       log.error('Failed to download ' + usersGuideFilename + '; ' + error);
     }
@@ -103,7 +105,9 @@ if (!isLocal) {
     const contactFilename = 'contact.txt';
     try {
       const contact = await retrieveFileFromS3(contactFilename);
-      fs.writeFileSync(path.join(__dirname, './s3/' + contactFilename), contact);
+      if (contact) {
+        fs.writeFileSync(path.join(__dirname, './s3/' + contactFilename), contact);
+      }
     } catch (error) {
       log.error('Failed to download ' + contactFilename + '; ' + error);
     }
@@ -130,7 +134,9 @@ if (process.env.ELG_GLOSSARY_AUTH) {
     const glossaryFilename = 'glossary.json';
     try {
       const glossary = await retrieveFileFromS3(glossaryFilename);
-      fs.writeFileSync(path.join(__dirname, './s3/' + glossaryFilename), glossary);
+      if (glossary) {
+        fs.writeFileSync(path.join(__dirname, './s3/' + glossaryFilename), glossary);
+      }
     } catch (error) {
       log.error('Failed to download ' + glossaryFilename + '; ' + error);
     }
@@ -179,7 +185,9 @@ if (process.env.ELG_GLOSSARY_AUTH) {
           const glossaryFilename = 'glossary.json';
           try {
             const glossary = await retrieveFileFromS3(glossaryFilename);
-            fs.writeFileSync(path.join(__dirname, './s3/' + glossaryFilename), glossary);
+            if (glossary) {
+              fs.writeFileSync(path.join(__dirname, './s3/' + glossaryFilename), glossary);
+            }
           } catch (error) {
             log.error('Failed to download ' + glossaryFilename + '; ' + error);
           }
@@ -191,6 +199,15 @@ if (process.env.ELG_GLOSSARY_AUTH) {
   log.error('Glossary/Terminology Services authorization variable NOT set!');
   if (!isLocal) process.exit();
 }
+
+/****************************************************************
+ Last resort net for promise rejections that escape a controller.
+ Node terminates the process on these by default, so a transient
+ database error would otherwise take down the whole app.
+ ****************************************************************/
+process.on('unhandledRejection', (reason) => {
+  log.error('Unhandled promise rejection: ' + (reason instanceof Error ? reason.stack : reason));
+});
 
 //app.use(history());
 require('./routes')(app, history());

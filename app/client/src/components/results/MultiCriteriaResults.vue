@@ -56,6 +56,7 @@
             placeholder="Select Category"
             label="pointSourceCategoryName"
             :reduce="(o) => o.pointSourceCategoryCode"
+            :filterBy="filterPointSourceCategory"
           >
             <template #option="option">
               {{ option.pointSourceCategoryCode }}: {{ option.pointSourceCategoryName }}
@@ -100,7 +101,7 @@
       <DownloadLink v-else title="Limitations" :url="multiCriteriaApiUrl" />
     </div>
     <div>
-      <Table
+      <DataTable
         :columns="limitationColumns"
         :rows="tableProvider"
         :busy="isFetching"
@@ -154,7 +155,7 @@
           </div>
           <span v-else>--</span>
         </template>
-      </Table>
+      </DataTable>
     </div>
   </div>
 </template>
@@ -163,13 +164,14 @@
 import { mapState, mapGetters } from 'vuex';
 import sortBy from 'lodash/sortBy';
 import Alert from '@/components/shared/Alert.vue';
-import Table from '@/components/shared/Table.vue';
+import DataTable from '@/components/shared/DataTable.vue';
 import Modal from '@/components/shared/Modal.vue';
 import DownloadLink from '@/components/shared/DownloadLink.vue';
+import { matchesCodeOrName } from '@/utils';
 import { mapStatesToComputed } from '../../store';
 
 export default {
-  components: { Alert, Table, Modal, DownloadLink },
+  components: { Alert, DataTable, Modal, DownloadLink },
   computed: {
     ...mapState('search', [
       'selectedCategory',
@@ -251,6 +253,9 @@ export default {
   },
   methods: {
     sortBy,
+    filterPointSourceCategory(option, name, search) {
+      return matchesCodeOrName(option.pointSourceCategoryCode, name, search);
+    },
     onShouldDisplayLongTermAvgData(limitationId) {
       this.$store.dispatch('limitations/getLongTermAvgDataTechSearch', limitationId);
       this.$router.push('/results/limitations/long-term-average');
@@ -264,7 +269,7 @@ export default {
         );
         this.$store.commit('customSearch/SET_MULTI_CRITERIA_RESULTS', response.data);
         return response.data.limitations;
-      } catch (error) {
+      } catch {
         return [];
       }
     },
@@ -273,7 +278,7 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-@import '../../../static/variables';
+@use '../../../static/variables' as *;
 
 .usa-button {
   width: 100%;
