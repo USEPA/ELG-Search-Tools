@@ -50,6 +50,7 @@ BEGIN
     CALL generate_seed_file ('(SELECT colName from (select processop_id, treatment_id, pollutant_code) colName)', 'n4c_technology_bases_ws_pollutants', directory, 'wastestreamProcessTreatmentTechnologyPollutants.json');
     CALL generate_seed_file ('(SELECT colName from (select pollutant_code, pollutant_desc, elg_pollutant_description, pollutant_groups) colName)', 'view_ref_pollutant', directory, 'pollutants.json');
     CALL generate_seed_file ('(SELECT colName from (select id, group_description) colName)', 'ref_pollutant_group', directory, 'pollutantGroups.json');
+    CALL generate_seed_file ('view_ref_cwa_methods', directory, 'cwaMethods.json');
     CALL generate_seed_file ('(SELECT colName from (select processop_id, lim_id, pollutant_code, treatment_id, lim_duration_code, discharge_frequency, lim_value, unit_code, lim_value_min, lim_value_max, zero_discharge, alt_lim_flag, alt_lim, alt_lim_description, lim_calc_desc, pollutant_notes, typo_flag_lim_value) colName)', 'view_n5_pollutant_limitations', directory, 'limitations.json');
     CALL generate_seed_file ('ref_limit_duration', directory, 'limitationDurations.json');
     CALL generate_seed_file ('view_ref_limit_units', directory, 'limitationUnits.json');

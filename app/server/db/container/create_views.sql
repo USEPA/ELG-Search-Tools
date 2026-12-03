@@ -317,6 +317,36 @@ FROM
     elg_database.ref_pollutant p
     LEFT OUTER JOIN elg_database.n5d_pollutant_groups pg ON p.pollutant_code = pg.pollutant_code;
 
+-- Unpivot Method_01..Method_12 into one row per method, omitting empty method slots
+-- and deduplicating; null pollutant_code is preserved so seeding fails loudly if missing.
+CREATE VIEW elg_database.view_ref_cwa_methods AS
+SELECT DISTINCT
+    cwa.pollutant_code,
+    NULLIF(btrim(cwa.sample_preparation, E' \t\n\r\u00A0'), '') AS sample_preparation,
+    NULLIF(btrim(cwa.methodology, E' \t\n\r\u00A0'), '') AS methodology,
+    m.method
+FROM
+    elg_database.ref_cwa_methods cwa
+    CROSS JOIN LATERAL (
+        SELECT NULLIF(btrim(raw_method, E' \t\n\r\u00A0'), '') AS method
+        FROM (VALUES
+            (cwa.method_01),
+            (cwa.method_02),
+            (cwa.method_03),
+            (cwa.method_04),
+            (cwa.method_05),
+            (cwa.method_06),
+            (cwa.method_07),
+            (cwa.method_08),
+            (cwa.method_09),
+            (cwa.method_10),
+            (cwa.method_11),
+            (cwa.method_12)
+        ) AS v(raw_method)
+    ) AS m
+WHERE
+    m.method IS NOT NULL;
+
 CREATE VIEW elg_database.view_ref_sic_code AS
 SELECT
     sic,
