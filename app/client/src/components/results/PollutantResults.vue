@@ -8,6 +8,16 @@
             {{ new Set(pollutantData.pscs.map((row) => row.pointSourceCategoryCode)).size }}
           </p>
         </Alert>
+        <Alert
+          v-if="!selectedPollutantCategory && pollutantData.cwaMethods && pollutantData.cwaMethods.length > 0"
+          type="info"
+          class="display-inline-block"
+        >
+          CWA Analytical Method
+          <button class="usa-button is-text icon-btn" @click="openModal('CWA Analytical Method')">
+            <span class="fa fa-info-circle"></span>
+          </button>
+        </Alert>
       </div>
       <div class="grid-col">
         <Alert v-if="!selectedPollutantCategory && pollutantData.ranges.length > 0" type="info">
@@ -189,9 +199,19 @@
       </template>
     </DataTable>
     <Modal v-if="shouldDisplayModal" :title="currentModalTitle" @close="shouldDisplayModal = false">
-      <p class="has-text-left">
+      <p v-if="currentModalContent" class="has-text-left">
         <span v-html="currentModalContent" />
       </p>
+      <div v-else-if="pollutantData.cwaMethods && pollutantData.cwaMethods.length > 0" class="has-text-left">
+        <div v-for="group in pollutantData.cwaMethods" :key="group.methodology" class="cwa-method-group">
+          <p v-if="group.methodology" class="text-bold">
+            <strong>{{ group.methodology }}</strong>
+          </p>
+          <ul class="elg-bullet-list">
+            <li v-for="method in group.methods" :key="method">{{ method }}</li>
+          </ul>
+        </div>
+      </div>
     </Modal>
   </div>
 </template>
@@ -212,6 +232,8 @@ export default {
   data() {
     return {
       shouldDisplayModal: false,
+      currentModalTitle: null,
+      currentModalContent: null,
       pollColumns: [
         {
           key: 'selectPsc',
@@ -294,7 +316,7 @@ export default {
     };
   },
   methods: {
-    openModal(title, content) {
+    openModal(title, content = null) {
       this.currentModalTitle = title;
       this.currentModalContent = content;
       this.shouldDisplayModal = true;
@@ -443,5 +465,17 @@ select {
 
 input[type='checkbox'] {
   display: none;
+}
+
+.cwa-method-group {
+  margin-bottom: 0.75rem;
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+
+  .elg-bullet-list {
+    padding-left: 1.5rem;
+  }
 }
 </style>

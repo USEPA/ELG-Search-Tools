@@ -5,6 +5,7 @@ const ViewLimitation = require('../models').ViewLimitation;
 const Pollutant = require('../models').Pollutant;
 const PollutantGroup = require('../models').PollutantGroup;
 const ViewLimitationRange = require('../models').ViewLimitationRange;
+const CwaMethod = require('../models').CwaMethod;
 const Op = require('sequelize').Op;
 const Sequelize = require('sequelize');
 
@@ -126,6 +127,38 @@ function getPollutantLimitationRanges(id) {
         resolve(ranges);
       })
       .catch((error) => reject('Error getting pollutant limitation ranges: ' + error));
+  });
+}
+
+function getPollutantCwaMethods(pollutantIds) {
+  return new Promise((resolve, reject) => {
+    CwaMethod.findAll({
+      attributes: ['methodology', 'method'],
+      where: {
+        pollutantCode: { [Op.in]: pollutantIds },
+      },
+      group: ['methodology', 'method'],
+      order: ['methodology', 'method'],
+      raw: true,
+    })
+      .then((cwaMethods) => {
+        const grouped = new Map();
+
+        cwaMethods.forEach((row) => {
+          if (!grouped.has(row.methodology)) {
+            grouped.set(row.methodology, []);
+          }
+          grouped.get(row.methodology).push(row.method);
+        });
+
+        resolve(
+          Array.from(grouped, ([methodology, methods]) => ({
+            methodology,
+            methods,
+          }))
+        );
+      })
+      .catch((error) => reject('Error getting pollutant CWA methods: ' + error));
   });
 }
 
@@ -386,9 +419,12 @@ module.exports = {
                         );
                       });
                     } else {
-                      getPollutantLimitationRanges(id)
-                        .then((ranges) => {
-                          res.status(200).send({ ranges: ranges, pscs: pscs });
+                      Promise.all([
+                        getPollutantLimitationRanges(id),
+                        getPollutantCwaMethods(polls.map((poll) => poll.id)),
+                      ])
+                        .then(([ranges, cwaMethods]) => {
+                          res.status(200).send({ ranges: ranges, pscs: pscs, cwaMethods: cwaMethods });
                         })
                         .catch((error) => res.status(400).send('Error! ' + utilities.sanitizeError(error)));
                     }
